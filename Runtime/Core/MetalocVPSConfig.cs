@@ -63,6 +63,12 @@ namespace Metaloc.VPS
         [Tooltip("Enable stereo (dual-eye, gravity + rig) VPS mode. When true, Localize requests both eyes to /vps/stereo. Target eye intrinsics is ignored — body is always the left eye.")]
         public bool useStereo = false;
 
+        [Tooltip("Force the high-accuracy 'super' pipeline during hot start. Cold start uses super by default (see forceNormalOnColdStart). Posidon has no cross-validation for the first fix, so cold-start accuracy is critical — especially in low-texture / repetitive-structure scenes. Hot start uses the low-latency 'normal' pipeline by default; tick this to force super even after localized.")]
+        public bool useSuper = false;
+
+        [Tooltip("Escape hatch: downgrade cold start from 'super' to 'normal'. Default false (cold start = super). Flip on only when the server's super throughput is saturated, under weak network, or during debugging — the first fix may lose accuracy and Posidon cannot cross-validate it.")]
+        public bool forceNormalOnColdStart = false;
+
         [Tooltip("Which grayscale camera to use for mono VPS image capture. Ignored when useStereo = true.")]
         public TargetEye targetEye = TargetEye.Right;
 

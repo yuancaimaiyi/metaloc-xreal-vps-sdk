@@ -574,3 +574,67 @@ A: 检查 `stereoApiUrl` 不是空串。
 
 **Q: 冷启动完全定位不上**
 A: 看 Logcat 的 `Score ... below gate` 日志,如果 score 普遍在 0.5-0.6 之间,说明场景特征不足,考虑临时降 `stereoColdStartScoreThreshold` 到 0.65(但有边缘错锁风险)。
+
+---
+
+## 附录 B:定位模式 normal / super(1.2.0+)
+
+### 适用场景
+
+服务端 `/vps/single` 和 `/vps/stereo` 新增 `mode` 字段:
+
+- `normal` (默认): 低延迟通路, 适合热启动持续定位
+- `super` : 高精度通路, 为冷启动提供更稳的首帧精度, 尤其在低纹理 / 重复结构等退化场景下效果明显
+
+服务端在 `super` 模式下会对检索候选做自适应调度抵消耗时, 热图命中后稳态延迟接近 normal。
+
+### 为什么冷启动强制 super
+
+Posidon 多帧融合对**首帧**没有反向校验 —— 首帧错了后面所有帧都会被带偏。冷启动用 super 可以杀掉灾难性外点(30cm+ 偏差直接清零, 不只是提升 10cm 级精度)。热启动有 Posidon 兜底可以走 normal 省延迟。
+
+### 启用步骤
+
+**1. Inspector 开关**
+
+打开你的 `MetalocVPSConfig` 资产 → `Camera`:
+
+- `Use Super` —— 热启动是否强制走 super。不勾 (默认) 热启动走 normal; 勾上热启动也走 super
+- `Force Normal On Cold Start` —— 冷启动降级逃生口。**不勾 (默认, 保持冷启动 super)**; 只在服务端 super 吞吐爆了 / 弱网 / 调试时才打开
+
+默认配置 (两个都不勾) = 冷启动 super + 热启动 normal —— **推荐 AR 眼镜配置**。
+
+**2. 运行时切换**
+
+```csharp
+m_VpsManager.SetUseSuper(true);                     // 热启动也强制 super
+m_VpsManager.SetUseSuper(false);                    // 热启动走 normal (默认)
+m_VpsManager.SetForceNormalOnColdStart(true);       // 紧急降级: 冷启动改走 normal
+m_VpsManager.SetForceNormalOnColdStart(false);      // 恢复冷启动 super (默认)
+```
+
+> 冷启动降级后, 首帧精度可能下降且 Posidon 无反向校验 —— 慎用, 生产不要默认开。
+
+### 和 Stereo 开关正交
+
+四种组合都支持:
+
+| useStereo | useSuper | 冷启动 | 热启动 |
+|-----------|----------|--------|--------|
+| false | false | /vps/single + super | /vps/single + normal |
+| false | true  | /vps/single + super | /vps/single + super  |
+| true  | false | /vps/stereo + super | /vps/stereo + normal |
+| true  | true  | /vps/stereo + super | /vps/stereo + super  |
+
+**AR 眼镜推荐**: `useStereo=true, useSuper=false`
+
+### 日志关键字
+
+- 请求日志: `Firing VPS request (mode=Mono/4DoF, phase=cold, matcher=super)`
+- `ModeTag` 格式: `Stereo/4DoF/super` | `Mono/4DoF/normal` 等八种组合
+- JSON payload 里会看到 `"mode":"super"` 字段
+
+### 性能参考
+
+- super 冷命中: 比 normal 慢 100-300ms
+- super 热命中 (cache): 和 normal 接近
+- super 吞吐有上限, 高并发场景服务端会自动降回 normal 兜底

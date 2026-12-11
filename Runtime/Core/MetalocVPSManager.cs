@@ -66,6 +66,33 @@ namespace Metaloc.VPS
             Debug.Log($"[MetalocVPSManager] Stereo mode: {useStereo}");
         }
 
+        /// <summary>
+        /// Force the high-accuracy 'super' pipeline during hot start. Cold start always uses super
+        /// regardless of this flag — Posidon has no cross-validation for the first fix,
+        /// so initial accuracy is critical (especially in low-texture scenes).
+        /// </summary>
+        public void SetUseSuper(bool useSuper)
+        {
+            if (m_Config == null) return;
+            if (m_Config.useSuper == useSuper) return;
+            m_Config.useSuper = useSuper;
+            Debug.Log($"[MetalocVPSManager] Super mode (hot-start force): {useSuper}");
+        }
+
+        /// <summary>
+        /// Escape hatch: downgrade cold start from 'super' to 'normal'. Default false.
+        /// Flip on only when the server's super throughput is saturated / under weak network /
+        /// debugging — the first fix may lose accuracy and Posidon cannot cross-validate it.
+        /// </summary>
+        public void SetForceNormalOnColdStart(bool forceNormal)
+        {
+            if (m_Config == null) return;
+            if (m_Config.forceNormalOnColdStart == forceNormal) return;
+            m_Config.forceNormalOnColdStart = forceNormal;
+            Debug.LogWarning($"[MetalocVPSManager] forceNormalOnColdStart = {forceNormal} " +
+                             (forceNormal ? "— cold start will use 'normal', first-fix accuracy may degrade" : "— cold start back to 'super'"));
+        }
+
         /// <summary>Begin polling for VPS requests. Call after scene is fully loaded.</summary>
         public void StartLocalization()
         {
@@ -301,7 +328,8 @@ namespace Metaloc.VPS
                 deviceOrientation = Input.deviceOrientation,
                 gnss = BuildGnssData(),
                 compass = BuildCompassData(),
-                trackingState = m_IsLocalized ? 1 : 0
+                trackingState = m_IsLocalized ? 1 : 0,
+                mode = ResolveMatcherMode()
             };
 
             m_RequestInFlight = true;
@@ -372,7 +400,8 @@ namespace Metaloc.VPS
                 deviceOrientation    = Input.deviceOrientation,
                 gnss                 = BuildGnssData(),
                 compass              = BuildCompassData(),
-                trackingState        = m_IsLocalized ? 1 : 0
+                trackingState        = m_IsLocalized ? 1 : 0,
+                mode                 = ResolveMatcherMode()
             };
 
             m_RequestInFlight = true;
@@ -508,7 +537,21 @@ namespace Metaloc.VPS
         /// Format: `Stereo/4DoF` | `Stereo/6DoF` | `Mono/4DoF` | `Mono/6DoF`.
         /// </summary>
         private string ModeTag()
-            => (m_Config.useStereo ? "Stereo/" : "Mono/") + (m_LastWas6DoF ? "6DoF" : "4DoF");
+            => (m_Config.useStereo ? "Stereo/" : "Mono/")
+             + (m_LastWas6DoF ? "6DoF" : "4DoF") + "/"
+             + ResolveMatcherMode();
+
+        /// <summary>
+        /// Resolve the server pipeline for the next request:
+        /// cold start (!IsLocalized) → forceNormalOnColdStart ? "normal" : "super"
+        ///   (default super — Posidon cannot cross-validate the first fix);
+        /// hot start → config.useSuper ? "super" : "normal".
+        /// </summary>
+        private string ResolveMatcherMode()
+        {
+            if (!m_IsLocalized) return m_Config.forceNormalOnColdStart ? "normal" : "super";
+            return m_Config.useSuper ? "super" : "normal";
+        }
 
         private static TrackingState GetTrackingState()
         {

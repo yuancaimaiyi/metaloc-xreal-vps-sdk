@@ -38,6 +38,12 @@ namespace Metaloc.VPS
         public VPSCompassData compass;
         /// <summary>0 = cold start, 1 = hot start (priorRotation Yaw is valid in VPS world frame)</summary>
         public int trackingState;
+        /// <summary>
+        /// Server localization pipeline: "normal" (low-latency) or "super" (high-accuracy, robust in low-texture scenes).
+        /// Cold start always sends "super" — Posidon cannot cross-validate the first fix.
+        /// Hot start follows the useSuper config flag.
+        /// </summary>
+        public string mode = "normal";
     }
 
     /// <summary>All data fields sent per stereo VPS HTTP request (body = left eye).</summary>
@@ -76,6 +82,8 @@ namespace Metaloc.VPS
         public VPSCompassData compass;
         /// <summary>0 = cold start, 1 = hot start</summary>
         public int trackingState;
+        /// <summary>Matcher backend: "normal" | "super". Cold start always "super".</summary>
+        public string mode = "normal";
     }
 
     public enum VPSCauseValue

@@ -71,7 +71,8 @@ namespace Metaloc.VPS
                 + $"\"deviceOrientation\":{(int)info.deviceOrientation},"
                 + $"\"gnss\":{{\"isValid\":{(info.gnss?.isValid == true ? "true" : "false")},\"latitude\":{F(info.gnss?.latitude ?? 0)},\"longitude\":{F(info.gnss?.longitude ?? 0)}}},"
                 + $"\"compass\":{{\"isValid\":{(info.compass?.isValid == true ? "true" : "false")},\"trueHeading\":{F(info.compass?.trueHeading ?? 0)}}},"
-                + $"\"trackingState\":{info.trackingState}"
+                + $"\"trackingState\":{info.trackingState},"
+                + $"\"mode\":\"{(string.IsNullOrEmpty(info.mode) ? "normal" : info.mode)}\""
                 + "}";
         }
 
@@ -119,7 +120,8 @@ namespace Metaloc.VPS
                 + $"\"deviceOrientation\":{(int)info.deviceOrientation},"
                 + $"\"gnss\":{{\"isValid\":{(info.gnss?.isValid == true ? "true" : "false")},\"latitude\":{F(info.gnss?.latitude ?? 0)},\"longitude\":{F(info.gnss?.longitude ?? 0)}}},"
                 + $"\"compass\":{{\"isValid\":{(info.compass?.isValid == true ? "true" : "false")},\"trueHeading\":{F(info.compass?.trueHeading ?? 0)}}},"
-                + $"\"trackingState\":{info.trackingState}"
+                + $"\"trackingState\":{info.trackingState},"
+                + $"\"mode\":\"{(string.IsNullOrEmpty(info.mode) ? "normal" : info.mode)}\""
                 + "}";
         }
 
